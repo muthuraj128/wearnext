@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AboutPage } from './components/AboutPage';
 import { CompanySections } from './components/CompanySections';
 import { CustomizationPage } from './components/CustomizationPage';
+import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { Navbar } from './components/Navbar';
 import { ProductsCarousel } from './components/ProductsCarousel';
@@ -10,10 +12,14 @@ import { VideoBackground } from './components/VideoBackground';
 type RouteState =
   | { page: 'home' }
   | { page: 'products'; highlightSlug?: string }
-  | { page: 'customization' };
+  | { page: 'customization' }
+  | { page: 'about' };
 
 function parseHash(): RouteState {
   const hash = window.location.hash;
+  if (hash.startsWith('#/about')) {
+    return { page: 'about' };
+  }
   if (hash.startsWith('#/customization')) {
     return { page: 'customization' };
   }
@@ -70,6 +76,45 @@ export default function App() {
     setRoute({ page: 'customization' });
   }, []);
 
+  const openAbout = useCallback(() => {
+    window.location.hash = '#/about';
+    setRoute({ page: 'about' });
+  }, []);
+
+  const sharedFooter = (
+    <Footer
+      onGoHome={goHome}
+      onGoProducts={openProducts}
+      onGoCustomization={openCustomization}
+      onGoAbout={openAbout}
+      onGoSection={goToSection}
+    />
+  );
+
+  if (route.page === 'about') {
+    return (
+      <div className="min-h-screen w-full bg-background">
+        <Navbar
+          activeRoute="about"
+          onGoHome={goHome}
+          onGoProducts={() => openProducts()}
+          onGoCustomization={openCustomization}
+          onGoAbout={openAbout}
+          onGoSection={goToSection}
+        />
+        <main>
+          <AboutPage
+            onGoHome={goHome}
+            onGoProducts={() => openProducts()}
+            onGoCustomization={openCustomization}
+            onGoQuote={() => goToSection('quote')}
+          />
+        </main>
+        {sharedFooter}
+      </div>
+    );
+  }
+
   if (route.page === 'customization') {
     return (
       <div className="flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
@@ -78,6 +123,7 @@ export default function App() {
           onGoHome={goHome}
           onGoProducts={() => openProducts()}
           onGoCustomization={openCustomization}
+          onGoAbout={openAbout}
           onGoSection={goToSection}
         />
         <main className="flex-1 lg:min-h-0 lg:overflow-hidden">
@@ -98,6 +144,7 @@ export default function App() {
           onGoHome={goHome}
           onGoProducts={() => openProducts()}
           onGoCustomization={openCustomization}
+          onGoAbout={openAbout}
           onGoSection={goToSection}
         />
         <main>
@@ -107,6 +154,7 @@ export default function App() {
             onGoQuote={() => goToSection('quote')}
           />
         </main>
+        {sharedFooter}
       </div>
     );
   }
@@ -120,6 +168,7 @@ export default function App() {
           onGoHome={goHome}
           onGoProducts={() => openProducts()}
           onGoCustomization={openCustomization}
+          onGoAbout={openAbout}
           onGoSection={goToSection}
         />
         <main>
@@ -128,6 +177,7 @@ export default function App() {
       </div>
       <ProductsCarousel onOpenProducts={openProducts} />
       <CompanySections />
+      {sharedFooter}
     </div>
   );
 }

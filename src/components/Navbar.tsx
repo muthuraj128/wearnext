@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 
-export type ActiveRoute = 'home' | 'products' | 'customization';
+export type ActiveRoute = 'home' | 'products' | 'customization' | 'about';
 
 interface NavbarProps {
   activeRoute?: ActiveRoute;
   onGoHome?: () => void;
   onGoProducts?: () => void;
   onGoCustomization?: () => void;
+  onGoAbout?: () => void;
   onGoSection?: (sectionId: string) => void;
 }
 
@@ -16,7 +17,7 @@ const NAV_ITEMS = [
   { label: 'Products', key: 'products', href: '#products' },
   { label: 'Customization', key: 'customization', href: '#/customization' },
   { label: 'Industries', key: 'industries', href: '#industries' },
-  { label: 'About', key: 'about', href: '#about' },
+  { label: 'About Us', key: 'about', href: '#/about' },
   { label: 'Contact', key: 'contact', href: '#contact' },
 ] as const;
 
@@ -25,6 +26,7 @@ export function Navbar({
   onGoHome,
   onGoProducts,
   onGoCustomization,
+  onGoAbout,
   onGoSection,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -42,6 +44,9 @@ export function Navbar({
     } else if (key === 'customization' && onGoCustomization) {
       e.preventDefault();
       onGoCustomization();
+    } else if (key === 'about' && onGoAbout) {
+      e.preventDefault();
+      onGoAbout();
     } else if (onGoSection) {
       e.preventDefault();
       onGoSection(key);
@@ -66,9 +71,14 @@ export function Navbar({
         <a
           href="#home"
           onClick={(e) => handleLinkClick(e, 'home')}
-          className="font-serif text-3xl tracking-tight text-[#0B1F3A] whitespace-nowrap"
+          aria-label="WearNEXT Fabs Home"
+          className="flex shrink-0 items-center transition-transform duration-200 hover:scale-[1.03]"
         >
-          WearNEXT <span className="italic text-[#F26522]">Fabs</span>
+          <img
+            src="/assets/wearnext-logo.png"
+            alt="WearNEXT Fabs"
+            className="h-11 w-auto object-contain sm:h-12"
+          />
         </a>
 
         <div className="hidden items-center gap-7 lg:flex">
@@ -76,7 +86,8 @@ export function Navbar({
             const isActive =
               (item.key === 'home' && activeRoute === 'home') ||
               (item.key === 'products' && activeRoute === 'products') ||
-              (item.key === 'customization' && activeRoute === 'customization');
+              (item.key === 'customization' && activeRoute === 'customization') ||
+              (item.key === 'about' && activeRoute === 'about');
             return (
               <a
                 key={item.label}

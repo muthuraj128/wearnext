@@ -134,6 +134,32 @@ function createChestLogoTexture(
       onReady?.();
     };
     img.src = logoImageUrl;
+  } else if (logoText.trim().toUpperCase() === 'WX') {
+    // Load the official WearNEXT Fabs logo automatically matched to fabric brightness
+    const col = new THREE.Color(bodyColor);
+    const lum = 0.299 * col.r + 0.587 * col.g + 0.114 * col.b;
+    const officialSrc = lum > 0.5 ? '/assets/wearnext-logo.png' : '/assets/wearnext-logo-light.png';
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, size, size);
+      const scale = Math.min((size * 0.88) / img.width, (size * 0.88) / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      if (method === 'embroidery') {
+        ctx.shadowColor = 'rgba(0,0,0,0.25)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+      }
+      ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+      tex.needsUpdate = true;
+      onReady?.();
+    };
+    img.onerror = () => {
+      drawFallbackText();
+      tex.needsUpdate = true;
+      onReady?.();
+    };
+    img.src = officialSrc;
   } else {
     drawFallbackText();
     tex.needsUpdate = true;

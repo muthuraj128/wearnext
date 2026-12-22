@@ -15,8 +15,13 @@ export function HeroSection({ onExploreProducts }: HeroSectionProps) {
       className="relative z-10 flex flex-col items-center justify-center px-6 pb-32 text-center"
       style={{ paddingTop: 'calc(8rem - 75px)' }}
     >
-      <div className="animate-fade-rise mb-6 inline-flex items-center gap-2 rounded-full border border-[#0B1F3A]/12 bg-white/45 px-4 py-1.5 text-xs font-medium tracking-wide text-[#0B1F3A] uppercase backdrop-blur-md">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#F26522]" aria-hidden="true" />
+      <div className="animate-fade-rise mb-6 inline-flex items-center gap-2.5 rounded-full border border-[#0B1F3A]/12 bg-white/50 px-4 py-1.5 text-xs font-medium tracking-wide text-[#0B1F3A] uppercase backdrop-blur-md">
+        <img
+          src="/assets/wearnext-mark.png"
+          alt=""
+          aria-hidden="true"
+          className="h-4 w-4 object-contain"
+        />
         Your Trusted Partner in Uniform &amp; Corporate Wear
       </div>
 

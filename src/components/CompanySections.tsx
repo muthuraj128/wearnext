@@ -734,34 +734,6 @@ export function CompanySections() {
           </div>
         </div>
       </section>
-
-      {/* Signature Navy & Orange Wave Footer matching brochure */}
-      <footer className="relative overflow-hidden bg-white pt-10">
-        <svg
-          viewBox="0 0 1440 120"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          className="block h-14 w-full sm:h-20"
-        >
-          <path
-            d="M0,20 C260,115 620,105 980,55 C1190,25 1330,15 1440,28 L1440,120 L0,120 Z"
-            fill="#F26522"
-          />
-          <path
-            d="M0,55 C310,130 690,118 1030,68 C1220,40 1350,30 1440,42 L1440,120 L0,120 Z"
-            fill="#0B1F3A"
-          />
-        </svg>
-        <div className="bg-[#0B1F3A] px-6 py-5 text-white">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 text-xs text-white/75 sm:flex-row">
-            <p className="font-serif text-lg tracking-tight text-white">
-              WearNEXT <span className="italic text-[#F26522]">Fabs</span>
-            </p>
-            <p>Quality uniforms. Professional identity. Perfect fit.</p>
-            <p>© {new Date().getFullYear()} WearNEXT Fabs. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
