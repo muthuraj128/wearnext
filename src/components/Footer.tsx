@@ -17,6 +17,8 @@ const FEATURED_PRODUCTS = [
   { label: 'Chef & Hospitality Wear', slug: 'chef-hospitality-wear' },
 ];
 
+const wave = 'M0,50 C310,122 690,110 1030,64 C1220,38 1350,28 1440,40';
+
 export function Footer({
   onGoHome,
   onGoProducts,
@@ -28,22 +30,27 @@ export function Footer({
     <footer className="relative overflow-hidden bg-white pt-6 text-white">
       {/* Signature Brochure Orange & Navy Wave Divider */}
       <svg
-        viewBox="0 0 1440 110"
+        viewBox="0 0 1440 140"
         preserveAspectRatio="none"
         aria-hidden="true"
-        className="block h-14 w-full sm:h-20"
+        className="-mb-px block h-[72px] w-full sm:h-[104px]"
       >
         <path
-          d="M0,18 C260,108 620,98 980,50 C1190,22 1330,12 1440,26 L1440,110 L0,110 Z"
+          d="M0,18 C260,108 620,98 980,50 C1190,22 1330,12 1440,26 L1440,140 L0,140 Z"
           fill="#F26522"
         />
         <path
-          d="M0,50 C310,122 690,110 1030,64 C1220,38 1350,28 1440,40 L1440,110 L0,110 Z"
+          d={wave + ' L1440,140 L0,140 Z'}
           fill="#0B1F3A"
         />
+        {[12, 22].map(offset => (
+          <path key={offset} d={wave} transform={`translate(0 ${offset})`}
+            fill="none" stroke="#fafcff" strokeWidth="1.6" strokeDasharray="9 9"
+            strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        ))}
       </svg>
 
-      <div className="bg-[#0B1F3A] px-6 pt-12 pb-8">
+      <div className="bg-[#0B1F3A] px-6 pt-7 pb-8">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 pb-12 sm:grid-cols-2 lg:grid-cols-12">
           {/* Column 1: Official White/Orange Logo & Brand Summary */}
           <div className="lg:col-span-4">

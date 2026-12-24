@@ -117,6 +117,7 @@ export default function App() {
 
   if (route.page === 'customization') {
     return (
+      <>
       <div className="flex min-h-screen w-full flex-col bg-background lg:h-screen lg:overflow-hidden">
         <Navbar
           activeRoute="customization"
@@ -133,6 +134,8 @@ export default function App() {
           />
         </main>
       </div>
+      {sharedFooter}
+      </>
     );
   }
 

@@ -1,5 +1,8 @@
+import {pickSurface,projectPrint,type Anchor} from './surfacePrint';
+import {addLabel,labelView} from './labelDetails';
 import { drawPrint, hasArt, zones, type Prints, type PrintSide } from './ArtworkEditor';
-import { knitMaps, tailor } from './garment';
+import { knitMaps } from './fabric';
+import { tailor } from './garment';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -8,6 +11,10 @@ import { Download, Pause, Play, RotateCcw } from 'lucide-react';
 import type { TShirtConfig } from '../data/customization';
 
 interface TShirt3DViewerProps {
+  placing:boolean;
+  place:(a:Anchor)=>void;
+  stopPlacing:()=>void;
+  inspect: 'labels'|'fabric'|null;
   config: TShirtConfig;
   prints: Prints;
   editing: PrintSide | null;
@@ -17,7 +24,8 @@ interface TShirt3DViewerProps {
 
 type CameraView = 'front' | 'angle' | 'back' | 'side';
 
-export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt3DViewerProps) {
+export function TShirt3DViewer({ config, prints, editing, select, move, inspect, placing, place, stopPlacing }: TShirt3DViewerProps) {
+  const placementPointer=useRef<number|null>(null);
   const dirty = useRef(true);
   const capture = useRef<()=>void>(()=>{});
   const drag = useRef<{id:number; index:number; x:number; y:number} | null>(null);
@@ -70,7 +78,7 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
-    controls.minDistance = 3.8;
+    controls.minDistance = .62;
     controls.maxDistance = 8.4;
     controls.minPolarAngle = Math.PI * 0.22;
     controls.maxPolarAngle = Math.PI * 0.78;
@@ -206,6 +214,7 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
 
     const maps = knitMaps(config.fabricId);
     const surfaces = tailor(group, config, maps);
+    const releaseLabel = addLabel(group,config,inspect==='labels');
     for (const side of zones) {
       const geometry = surfaces[side];
       if (!geometry) continue;
@@ -215,8 +224,8 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
       const ink = new THREE.MeshStandardMaterial({
         map: texture,
         roughness: { embroidery: .9, 'screen-print': .76, dtf: .55, 'heat-transfer': .38 }[config.logoMethod],
-        bumpMap: config.logoMethod === 'embroidery' ? maps.bumpMap : null,
-        bumpScale: .004,
+        normalMap: config.logoMethod === 'embroidery' ? maps.normalMap : null,
+        normalScale: new THREE.Vector2(.7,.7),
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
       });
       const layer = new THREE.Mesh(geometry, ink);
@@ -227,40 +236,73 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
     return () => {
       for (const layer of Object.values(layers.current)) layer.material.map?.dispose();
       layers.current = {};
+      releaseLabel?.();
       maps.map.dispose();
-      maps.bumpMap.dispose();
+      maps.normalMap.dispose();
     };
-  }, [config]);
+  }, [config, inspect]);
 
   useEffect(() => {
+    const group=shirtGroupRef.current;
+    if(!group) return;
+    const dispose:Array<()=>void>=[];
+    dirty.current=true;
     for (const side of zones) {
+      prints[side].forEach((design,i)=>{
+        if(!design.anchor || !hasArt(design)) return;
+        const release=projectPrint(group,design,i);
+        if(release) dispose.push(release);
+      });
       const layer = layers.current[side];
       if (!layer) continue;
       if (layer.userData.stack === prints[side]) continue;
       layer.userData.stack = prints[side];
       dirty.current = true;
-      layer.visible = prints[side].some(hasArt);
+      const regular=prints[side].filter(d=>!d.anchor);
+      layer.visible = regular.some(hasArt);
       const map = layer.material.map;
       if (layer.visible && map) {
-        drawPrint(map.image as HTMLCanvasElement, prints[side]);
+        drawPrint(map.image as HTMLCanvasElement, regular);
         map.needsUpdate = true;
       }
     }
-  }, [prints, config]);
+    return ()=>dispose.forEach(fn=>fn());
+  }, [prints, config, inspect]);
 
   const setView = (view: CameraView) => {
     setActiveView(view);
     setAutoRotate(false);
+    controlsRef.current?.target.set(0,-.05,0);
+    const distance = config.collarStyle==='hood' ? 6.08 : 5.55;
     const theta = { front: 0, angle: -Math.PI / 4, side: Math.PI / 2, back: Math.PI }[view];
-    targetCamPosRef.current = new THREE.Vector3(5.55 * Math.sin(theta), .36, 5.55 * Math.cos(theta));
+    targetCamPosRef.current = new THREE.Vector3(distance * Math.sin(theta), .36, distance * Math.cos(theta));
   };
+
+  const previousDetail=useRef(false);
+  const detailLabel=inspect==='labels'?config.labelType:null;
+  useEffect(()=>{
+    const camera=cameraRef.current,controls=controlsRef.current;
+    if (!camera || !controls) return;
+    if (inspect) {
+      setAutoRotate(false);
+      setActiveView('front');
+      targetCamPosRef.current=null;
+      const detail=detailLabel ? labelView(detailLabel) :
+        {target:new THREE.Vector3(.32,.09,.41),offset:new THREE.Vector3(.14,.09,.91)};
+      controls.target.copy(detail.target);
+      camera.position.copy(detail.target).add(detail.offset);
+      controls.update();
+      dirty.current=true;
+    } else if(previousDetail.current) setView('front');
+    previousDetail.current=!!inspect;
+  },[inspect,detailLabel]);
 
   useEffect(() => {
     if (!editing) return;
     if (editing==='front'||editing==='back') setView(editing);
     else {
       setView('side');
-      targetCamPosRef.current = new THREE.Vector3(editing.startsWith('left') ? 5.55 : -5.55, editing.endsWith('Shoulder') ? 1.9 : .45, 0);
+      targetCamPosRef.current = new THREE.Vector3(editing.startsWith('left') ? 6 : -6, editing.endsWith('Shoulder') ? 1.9 : .45, 0);
     }
     const camera = cameraRef.current;
     if (camera && targetCamPosRef.current) {
@@ -268,7 +310,7 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
       targetCamPosRef.current = null;
       controlsRef.current?.update();
     }
-  }, [editing]);
+  }, [editing,config.collarStyle]);
 
   function hit(e:React.PointerEvent<HTMLDivElement>) {
     const layer = editing && layers.current[editing];
@@ -279,14 +321,33 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
       1-(e.clientY-rect.top)*2/rect.height),cameraRef.current);
     return ray.intersectObject(layer,false)[0]?.uv;
   }
+  function positionArt(e:React.PointerEvent<HTMLDivElement>) {
+    const group=shirtGroupRef.current,camera=cameraRef.current;
+    if(!camera||!group) return false;
+    const r=e.currentTarget.getBoundingClientRect();
+    const ray=new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),camera);
+    const anchor=pickSurface(ray,group);
+    if(!anchor) return false;
+    place(anchor);
+    return true;
+  }
   function beginDrag(e:React.PointerEvent<HTMLDivElement>) {
     if (!editing || !e.isPrimary || e.button!==0) return;
+    if(placing && positionArt(e)){
+      e.stopPropagation();
+      placementPointer.current=e.pointerId;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setAutoRotate(false);
+      targetCamPosRef.current=null;
+      return;
+    }
     const uv=hit(e);
     if (!uv || uv.x<0 || uv.x>=1 || uv.y<=0 || uv.y>1) return;
     const mask=document.createElement('canvas');
     const stack=prints[editing];
     for(let i=stack.length-1;i>=0;i--) {
-      if (!hasArt(stack[i])) continue;
+      if (stack[i].anchor || !hasArt(stack[i])) continue;
       drawPrint(mask,[stack[i]]);
       if (!mask.getContext('2d')!.getImageData(uv.x*mask.width,(1-uv.y)*mask.height,1,1).data[3]) continue;
       e.stopPropagation();
@@ -305,13 +366,19 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
         ref={containerRef}
         onPointerDownCapture={beginDrag}
         onPointerMoveCapture={e=>{
+          if(placementPointer.current===e.pointerId){positionArt(e);return;}
           const active=drag.current;
           if (active?.id!==e.pointerId) return;
           const uv=hit(e);
           const clamp=(v:number)=>Math.round(THREE.MathUtils.clamp(v,0,100));
           if(uv) move(active.index,clamp(active.x+uv.x*100),clamp(active.y-uv.y*100));
         }}
-        onLostPointerCapture={()=>{drag.current=null;}}
+        onLostPointerCapture={()=>{
+          drag.current=null;
+          if(placementPointer.current!==null) stopPlacing();
+          placementPointer.current=null;
+        }}
+        style={{cursor:placing?'crosshair':undefined}}
         className="relative min-h-[320px] w-full flex-1 cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D customizable T-shirt preview"
       />
@@ -361,7 +428,7 @@ export function TShirt3DViewer({ config, prints, editing, select, move }: TShirt
           </button>
         </div>
         <p className="text-[10px] font-medium tracking-wide text-white/65">
-          Drag 360° · Scroll to zoom
+          {placing?'Tap the fabric to place the selected design':'Drag 360° · Scroll to zoom'}
         </p>
       </div>
     </div>

@@ -1,7 +1,9 @@
+import {labelNotes} from './labelDetails';
+import { fabricSwatch } from './fabric';
 import {useStudio,original} from './studio';
 import {StudioTools,LayerPanel} from './StudioTools';
 import {PaletteIdeas} from './PaletteIdeas';
-import { ArtworkEditor, type PrintSide } from './ArtworkEditor';
+import { ArtworkEditor, hasArt, type PrintSide } from './ArtworkEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -171,10 +173,12 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
   const open=['tank','sleeveless'].includes(config.sleeveStyle);
   const side=open && zone!=='front' && zone!=='back'?'front':zone;
   const index=Math.min(selected,prints[side].length-1);
+  const [placing,setPlacing]=useState(false);
+  useEffect(()=>setPlacing(false),[activePanel,side,index]);
   const change=(z:PrintSide)=>{setSide(z);select(0);};
   function updateLayer(n:number,patch:Partial<typeof prints.front[number]>) {
     const keys=Object.keys(patch).join(',');
-    const group=/^(x,y|size|x|y|angle|opacity|text|color)$/.test(keys)?side+n+keys:undefined;
+    const group=/^(anchor|x,y|size|x|y|angle|opacity|text|color)$/.test(keys)?side+n+keys:undefined;
     setPrints(p=>({...p,[side]:p[side].map((d,i)=>i===n?{...d,...patch}:d)}),group);
   }
   const resetId = useRef(0);
@@ -322,7 +326,8 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
 
         {/* Massive Interactive 3D T-Shirt Canvas */}
         <div className="relative flex-1 min-h-[405px] lg:min-h-0">
-          <TShirt3DViewer select={select} move={(i,x,y)=>updateLayer(i,{x,y})} config={config} prints={prints} editing={activePanel === 'logo' ? side : null} />
+          <TShirt3DViewer placing={placing && activePanel==='logo' && hasArt(prints[side][index])}
+            place={anchor=>updateLayer(index,{anchor})} stopPlacing={()=>setPlacing(false)} inspect={activePanel==='labels'?'labels':activePanel==='fabric'?'fabric':null} select={select} move={(i,x,y)=>updateLayer(i,{x,y})} config={config} prints={prints} editing={activePanel === 'logo' ? side : null} />
         </div>
       </div>
 
@@ -612,7 +617,8 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                           : 'border-[#0B1F3A]/10 bg-[#F8FAFC] text-[#0B1F3A] hover:border-[#F26522]/45 hover:bg-white'
                       }`}
                     >
-                      <div>
+                      <img alt="" className="mr-3 h-14 w-14 rounded-lg border border-black/10 object-none" src={fabricSwatch(opt.id)} />
+                      <div className="flex-1">
                         <p className="text-sm font-bold">{opt.label}</p>
                         <p
                           className={`mt-0.5 text-xs ${active ? 'text-white/75' : 'text-[#4B5C70]'}`}
@@ -640,6 +646,9 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
           {activePanel === 'logo' && (
             <div className="space-y-4">
               <LayerPanel studio={studio} side={side} change={change} index={index} select={select} open={open}/>
+              {hasArt(prints[side][index]) && <button type="button" aria-pressed={placing}
+                className="w-full cursor-pointer rounded-xl border border-orange-400 py-2 text-sm font-semibold aria-pressed:bg-orange-100"
+                onClick={()=>setPlacing(p=>!p)}>{placing?'Tap or drag on the fabric · Cancel':'Place anywhere on the shirt'}</button>}
               <ArtworkEditor
                 key={side + '-' + index + '-' + resetId.current}
                 side={side}
@@ -725,7 +734,7 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                 Labels &amp; <span className="italic text-[#F26522]">Branding</span>
               </h2>
               <div className="space-y-2">
-                {LABEL_OPTIONS.map((label) => {
+                {LABEL_OPTIONS.map((label,i) => {
                   const active = config.labelType === label;
                   return (
                     <button
@@ -738,7 +747,7 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                           : 'border-[#0B1F3A]/10 bg-[#F8FAFC] text-[#0B1F3A] hover:border-[#F26522]/45 hover:bg-white'
                       }`}
                     >
-                      <span>{label}</span>
+                      <span>{label}<small className="mt-1 block text-xs font-normal opacity-80">{labelNotes[i]}</small></span>
                       {active && <Check className="h-4 w-4 shrink-0 text-[#F26522]" />}
                     </button>
                   );

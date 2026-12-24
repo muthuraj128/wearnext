@@ -60,6 +60,9 @@ export async function restore(json:string): Promise<Project> {
         || !validColor(d.color) || !['Arial','Impact','Georgia','monospace'].includes(d.font)
         || !inRange(d.x,0,100) || !inRange(d.y,0,100) || !inRange(d.angle,-180,180)
         || !inRange(d.size,8,96) || !inRange(d.opacity,10,100) || typeof d.trim !== 'boolean') throw Error();
+      const a=d.anchor;
+      if (a!==undefined && (!a || typeof a.piece!=='string'|| !Number.isSafeInteger(a.triangle) || a.triangle<0
+        || !Array.isArray(a.weights)||a.weights.length!==3 || !a.weights.every(w=>inRange(w,-.001,1.001)))) throw Error();
       if (d.image) {
         const {data,name} = d.image;
         if (typeof name!=='string' || typeof data!=='string' || !/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(data)) throw Error();

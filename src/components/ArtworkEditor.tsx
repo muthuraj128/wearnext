@@ -1,3 +1,4 @@
+import type { Anchor } from './surfacePrint';
 import { useEffect, useRef, useState } from 'react';
 import { UploadCloud, Trash2, RotateCcw, Move } from 'lucide-react';
 
@@ -5,6 +6,7 @@ export const zones = ['front','back','leftSleeve','rightSleeve','leftShoulder','
 export type PrintSide = typeof zones[number];
 export const labels = ['Front','Back','Left sleeve','Right sleeve','Left shoulder','Right shoulder'];
 export type Design = {
+  anchor?: Anchor;
   image: { source: HTMLImageElement; data: string; name: string; vector: boolean; bounds: Crop | null } | null;
   trim: boolean;
   mode: 'image' | 'text';
@@ -155,7 +157,7 @@ export function ArtworkEditor({ design: d, side, stack, update, body }: Props) {
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
   useEffect(() => {
-    if (preview.current) drawPrint(preview.current, stack);
+    if (preview.current) drawPrint(preview.current, stack.filter(item=>!item.anchor));
   }, [stack]);
 
   async function upload(file?: File) {
@@ -261,7 +263,10 @@ export function ArtworkEditor({ design: d, side, stack, update, body }: Props) {
         <input type="color" aria-label="Text color" className="h-10 w-10 cursor-pointer" value={d.color} onChange={e => update({ color: e.target.value })}/>
       </div>}
       {hasArt(d) ? <>
-        <div className="flex gap-4 rounded-xl border border-slate-200 p-3">
+        {d.anchor ? <div className="flex items-center justify-between rounded-lg bg-orange-50 px-3 py-2 text-xs">
+          Placed on garment
+          <button className={chip} onClick={()=>update({anchor:undefined})}>Return to print area</button>
+        </div> : <div className="flex gap-4 rounded-xl border border-slate-200 p-3">
           <canvas ref={preview} aria-label="Print area" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
             onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e); }}
             style={{ backgroundColor: body }} className="aspect-[4/5] w-[40%] self-center touch-none rounded-md border border-dashed border-slate-400 cursor-move" />
@@ -276,9 +281,9 @@ export function ArtworkEditor({ design: d, side, stack, update, body }: Props) {
               update({x,y,size,angle,opacity});
             }}><RotateCcw size={13}/>Reset layout</button>
           </div>
-        </div>
+        </div>}
         <div className="grid grid-cols-2 gap-x-5 gap-y-2">
-          {([['size','Size',8,96],['angle','Rotation',-180,180],['x','Horizontal',0,100],['y','Vertical',0,100],['opacity','Opacity',10,100]] as const).map(([key,title,min,max]) =>
+          {([['size','Size',8,96],['angle','Rotation',-180,180],['x','Horizontal',0,100],['y','Vertical',0,100],['opacity','Opacity',10,100]] as const).filter(([key])=>!d.anchor || (key!=="x" && key!=="y")).map(([key,title,min,max]) =>
             <label key={key} className={'text-xs font-medium ' + (key === 'opacity' ? 'col-span-2' : '')}>
               {title}<span className="float-right tabular-nums text-slate-500">{d[key]}{key === 'angle' ? '°' : '%'}</span>
               <input className="mt-1 block w-full cursor-pointer accent-[#F26522]" type="range" min={min} max={max}

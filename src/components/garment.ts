@@ -1,3 +1,4 @@
+import type { knitMaps } from './fabric';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PrintSide } from './ArtworkEditor';
 import * as THREE from 'three';
@@ -29,46 +30,12 @@ function panel(cols: number, rows: number, point: Surface, width: number, height
   return geometry;
 }
 
-// A repeating yarn relief and a much lower contrast fibre colour variation.
-export function knitMaps(id: string) {
-  const pique = id === 'pique-220', sport = id === 'dryfit-160';
-  const repeat = pique ? 9 : sport ? 17 : id === 'interlock-200' ? 14 : 11;
-  const size = 128;
-  const relief = new Uint8Array(size * size * 4);
-  const tint = new Uint8Array(relief.length);
-  for (let i = 0; i < size * size; i++) {
-    const x = (i % size) * PI / 8, y = Math.floor(i / size) * PI / 8;
-    const stitch = cos(x + 1.5 * cos(y)) + 0.45 * cos(2 * y);
-    const weave = pique ? cos(x) * cos(y) + 0.4 * stitch
-      : sport ? cos(x + y) * cos(2 * y) : stitch;
-    const noise = sin(i * 78.233) * 43758.5453;
-    const h = weave + (noise - Math.floor(noise) - 0.5) * 0.8;
-    const shade = 239 + h * 8;
-    tint.set([shade, shade, shade, 255], i * 4);
-    relief[i * 4] = 128 + 60 * h;
-    relief[i * 4 + 3] = 255;
-  }
-  const texture = (pixels: Uint8Array) => {
-    const map = new THREE.DataTexture(pixels, size, size);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(repeat, repeat);
-    map.generateMipmaps = true;
-    map.minFilter = THREE.LinearMipmapLinearFilter;
-    map.magFilter = THREE.LinearFilter;
-    map.anisotropy = 4;
-    map.needsUpdate = true;
-    return map;
-  };
-  return { map: texture(tint), bumpMap: texture(relief) };
-}
-
 export function tailor(group: THREE.Group, config: TShirtConfig, maps: ReturnType<typeof knitMaps>) {
   const { collarStyle, sleeveStyle, fitStyle, fabricId } = config;
   const sport = fabricId === 'dryfit-160', heavy = fabricId === 'pc-240';
   const smooth = sport || fabricId === 'interlock-200';
   const fabric = (color: string) => new THREE.MeshPhysicalMaterial({
     color, ...maps, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
-    bumpScale: smooth ? 0.0014 : fabricId === 'pique-220' ? 0.004 : 0.0026,
     roughness: sport ? 0.54 : smooth ? 0.66 : heavy ? 0.88 : 0.8,
     sheen: smooth ? 0.32 : 0.21, sheenRoughness: 0.72,
     sheenColor: new THREE.Color(color).lerp(new THREE.Color('white'), 0.24),
@@ -141,7 +108,7 @@ export function tailor(group: THREE.Group, config: TShirtConfig, maps: ReturnTyp
   const surfaces: Partial<Record<PrintSide, THREE.BufferGeometry>> = {};
   const armPanels: Partial<Record<PrintSide, THREE.BufferGeometry[]>> = {};
   for (const face of [1, -1]) {
-    add(panel(128, 128, (u, v) => surface(face, 2 * u - 1, v), 2, 2.74, face < 0), body);
+    add(panel(128, 128, (u, v) => surface(face, 2 * u - 1, v), 2, 2.74, face < 0), body).name='body'+face;
     for (const v of [.023, .03]) seam(u => surface(face, 2 * u - 1, v), body);
     for (const side of [1, -1]) {
       const join = (u: number) => surface(face, side, pit + (1 - pit) * u);
@@ -169,7 +136,7 @@ export function tailor(group: THREE.Group, config: TShirtConfig, maps: ReturnTyp
       const reverse = face * side > 0;
       if (!tipped) for (const t of [.91, .93]) seam(u => arm(u, t), cuff);
       const fabricPanel = panel(48, long ? 72 : 36, (u, v) => arm(u, v * split), 1, long ? 1.8 : .72, reverse);
-      add(fabricPanel, sleeve);
+      add(fabricPanel, sleeve).name='arm'+side+':'+face;
       for (const shoulder of [true, false]) {
         const zone = side > 0 ? (shoulder ? 'leftShoulder' : 'leftSleeve')
           : (shoulder ? 'rightShoulder' : 'rightSleeve');
@@ -184,22 +151,24 @@ export function tailor(group: THREE.Group, config: TShirtConfig, maps: ReturnTyp
         }
         (armPanels[zone] ??= []).push(patch);
       }
-      if (tipped) add(panel(48, 8, (u, v) => arm(u, lerp(split, 1, v)), 1, .14, reverse), cuff);
+      if (tipped) add(panel(48, 8, (u, v) => arm(u, lerp(split, 1, v)), 1, .14, reverse), cuff).name='cuff'+side+':'+face;
     }
 
     const band: Surface = (u, v) => {
       const p = surface(face, (2 * u - 1) * neck, 1);
-      const scale = stand ? 1 - .06 * v : 1 - .16 * v;
-      return new THREE.Vector3(p.x * scale, p.y + v * (stand ? .155 : .034 + .035 * sin(PI * u)), p.z * scale);
+      const scale = stand ? 1 - .07*v : 1 - .16*v;
+      const notch = face > 0 ? smoothstep(abs(2*u-1),0,.25) : 1;
+      const rise = stand ? .137*notch : .034+.035*sin(PI*u);
+      return new THREE.Vector3(p.x*scale, p.y+rise*v, p.z*scale);
     };
-    add(panel(128 * neck, 8, band, 1, .14, face < 0), collar);
-    if (!stand) {
-      seam(u => band(u, .08), collar, .003);
-      seam(u => band(u, 1), collar, .004);
+    if (collarStyle !== 'hood') {
+      add(panel(128*neck, 12, band, 1, .14, face<0),collar).name='band'+face;
+      seam(u=>band(u,.06),collar,.003);
+      seam(u=>band(u,1),collar,.004);
     }
     if (face < 0) {
       const lining = fabric(config.innerColor);
-      lining.color.multiplyScalar(.14);
+      lining.color.multiplyScalar(.28);
       add(panel(128 * neck, 8, (u, v) => {
         const p = surface(face, (2 * u - 1) * neck, 1 - .055 * (1 - v));
         p.z += .007;
@@ -207,20 +176,22 @@ export function tailor(group: THREE.Group, config: TShirtConfig, maps: ReturnTyp
       }, 1, .15), lining);
     }
     if (polo) {
-      // Fold the stand over the shoulder and taper to two collar points.
-      for (const side of [1, -1]) {
-        const flap: Surface = (u, v) => {
-          const angle = lerp(face > 0 ? .17 : 0, PI / 2, u);
-          const tip = face > 0 ? (1 - u) ** 3 : 0;
-          const radius = .345 + .165 * v + .022 * sin(PI * v);
-          return new THREE.Vector3(
-            side * (radius * sin(angle) + .17 * tip * v),
-            1.48 - (face > 0 ? .25 : .06) * cos(angle) - v * (.205 + .18 * tip),
-            face * (.305 + .136 * v + .03 * sin(PI * v)) * cos(angle),
-          );
+      for (const side of [1,-1]) {
+        // Use the actual top seam as the fold, with a tapered leaf at the placket.
+        const flap:Surface = (u,v) => {
+          const a=lerp(face>0?.21:0, PI/2, u);
+          const p=band(.5+.5*side*sin(a),1);
+          const tip=face>0 ? (1-u)**4 : 0;
+          const roll=.029*sin(PI*v);
+          p.x+=side*((.155*sin(a)+.175*tip)*v+roll*sin(a));
+          p.z+=face*(v*(face>0?.106:.171)+roll+.004)*cos(a);
+          p.y+=.006-v*(.177+.132*tip+.025*cos(a))+.019*sin(PI*v);
+          return p;
         };
-        add(panel(32, 14, (u, v) => flap(u, .92 * v), .65, .25, side * face > 0), collar);
-        add(panel(32, 2, (u, v) => flap(u, .92 + .08 * v), .65, .02, side * face > 0), cuff);
+        add(panel(40,18,flap,.65,.24,side*face>0),collar).name='leaf'+face+':'+side;
+        seam(u=>flap(u,.95),cuff,.004);
+        seam(u=>flap(u,1),collar,.005);
+        if(face>0) seam(v=>flap(0,v),collar,.004);
       }
     }
   }
@@ -231,21 +202,64 @@ export function tailor(group: THREE.Group, config: TShirtConfig, maps: ReturnTyp
     return p;
   };
   if (collarStyle === 'hood') {
-    const hood: Surface = (u, v) => {
-      const angle = (u - .5) * 1.94 * PI;
-      const fullness = sin(PI * v);
-      const radius = .445 + .14 * fullness + .045 * v;
-      return new THREE.Vector3(radius * sin(angle),
-        1.12 + .16 * cos(angle) + v * (.21 + .065 * cos(angle)) + .022 * sin(5 * angle) * fullness,
-        -.075 - (.36 + .075 * fullness) * cos(angle) - .09 * v);
-    };
-    add(panel(96, 28, hood, 2.5, .35, true), collar);
-    seam(u => hood(u, 1), collar, .014);
-    add(panel(6, 128, (u, v) => front((u - .5) * .027, v, .01), .03, 2.6),
-      new THREE.MeshStandardMaterial({ color: '#86868a' }));
-    for (const side of [-1, 1]) {
-      seam(t => front(side * (.155 + .022 * sin(5 * t)), 1 - .25 * t, .047), collar, .011);
+    const metal=new THREE.MeshStandardMaterial({color:'#9da5af',metalness:.55,roughness:.36});
+    const lining=fabric(config.innerColor);
+    lining.color.multiplyScalar(.52);
+    // Two mirrored hood halves run from the front zip around the neck to the back seam.
+    for(const side of [-1,1]) {
+      const neckPoint=(u:number)=>surface(u<.5?1:-1,side*neck*sin(PI*u),1);
+      const rim=(u:number)=>{
+        const a=PI*u;
+        const p=neckPoint(u);
+        const spread=sin(a);
+        return new THREE.Vector3(
+          side*(.59*spread+.1*sin(2*a)),
+          p.y+.045+.235*smoothstep(u,0,.83)+.024*sin(3*a),
+          .39*cos(a)-.21*u+.013);
+      };
+      const inside:Surface=(u,v)=>{
+        const p=neckPoint(u).lerp(rim(u),v);
+        p.y-=.045*sin(PI*v)*sin(PI*u);
+        return p;
+      };
+      const outside:Surface=(u,v)=>{
+        const p=rim(u);
+        const a=PI*u;
+        const back=smoothstep(u,.43,1);
+        const end=neckPoint(u);
+        end.x+=side*sin(a)*(.12+.21*back);
+        end.y-=.83*back+.065*sin(a);
+        end.z-=.173*smoothstep(u,.46,.78);
+        end.z+=.027*(1-back);
+        p.lerp(end,v);
+        p.x+=side*sin(PI*v)*sin(a)*(.105+.035*cos(a*7));
+        p.z+=sin(PI*v)*(.06*cos(a)-.086*back+.024*sin(7*a));
+        p.y+=.04*sin(PI*v)*sin(5*a);
+        return p;
+      };
+      add(panel(80,18,inside,1.65,.32,side>0),lining).name='hoodInside'+side;
+      add(panel(80,40,outside,1.8,.92,side>0),collar).name='hoodOuter'+side;
+      seam(u=>rim(u),collar,.017);
+      seam(u=>outside(u,.07),collar,.005);
+      seam(u=>outside(u,1),collar,.009);
+      if(side>0) seam(v=>outside(1,v),collar,.006);
+      const eye=outside(.077,.32);
+      eye.z+=.014;
+      add(new THREE.TorusGeometry(.021,.005,8,24),metal).position.copy(eye);
+      const cord=(t:number)=>{
+        const p=front(side*(.17+.022*sin(5*t)),1-(side===1?.275:.24)*t,.032);
+        return p.lerp(eye,(1-t)**8);
+      };
+      seam(cord,collar,.012);
+      add(new THREE.CylinderGeometry(.014,.014,.053,12),metal).position.copy(cord(1));
+      const pocket:Surface=(u,v)=>front(side*lerp(.035,.8-.34*smoothstep(v,.35,1),u),.065+.31*v,.014+.02*sin(PI*u)*sin(PI*v));
+      add(panel(36,36,pocket,.63,.84,side<0),body).name='pocket'+side;
+      seam(v=>pocket(.975,v),body,.006);
+      seam(u=>pocket(u,1),body,.004);
+      seam(v=>front(side*.022,v,.014),collar,.009);
     }
+    add(panel(6,128,(u,v)=>front((u-.5)*.028,v,.019),.03,2.6),metal);
+    add(new THREE.BoxGeometry(.052,.094,.022),metal).position.copy(front(0,.984,.038));
   }
   if (stand) {
     const zip = collarStyle === 'zip-polo';
