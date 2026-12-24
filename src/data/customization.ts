@@ -1,7 +1,7 @@
 export type ColorZone = 'body' | 'sleeves' | 'collar' | 'cuffs' | 'inner';
 
-export type CollarStyleId = 'polo' | 'mandarin' | 'crew' | 'vneck' | 'zip-polo';
-export type SleeveStyleId = 'half' | 'half-tipping' | 'full' | 'full-rib' | 'raglan';
+export type CollarStyleId = 'polo' | 'mandarin' | 'crew' | 'vneck' | 'zip-polo' | 'hood';
+export type SleeveStyleId = 'half' | 'half-tipping' | 'full' | 'full-rib' | 'raglan' | 'sleeveless' | 'tank';
 export type ButtonStyleId = '2-button' | '3-button' | 'concealed' | 'contrast';
 export type LogoMethodId = 'embroidery' | 'screen-print' | 'dtf' | 'heat-transfer';
 export type FitStyleId = 'regular' | 'slim' | 'relaxed' | 'athletic';
@@ -165,6 +165,7 @@ export const FABRIC_SHADES: FabricShade[] = [
 ];
 
 export const COLLAR_OPTIONS: Array<{ id: CollarStyleId; label: string; detail: string }> = [
+  { id: 'hood', label: 'Zip Hoodie', detail: 'Folded hood and full-length zip' },
   { id: 'polo', label: 'Classic Polo', detail: 'Structured flat-knit collar with contrast tipping' },
   { id: 'mandarin', label: 'Mandarin Collar', detail: 'Sleek stand-up executive neckline' },
   { id: 'crew', label: 'Round Crew Neck', detail: 'Timeless ribbed collar for everyday comfort' },
@@ -197,6 +198,8 @@ export const SLEEVE_OPTIONS: Array<{ id: SleeveStyleId; label: string; detail: s
   { id: 'half', label: 'Half Sleeve', detail: 'Classic clean-hemmed short sleeve' },
   { id: 'full-rib', label: 'Full + Rib Cuff', detail: 'Long sleeve with knit ribbed cuffs' },
   { id: 'full', label: 'Full Sleeve', detail: 'Full-length tailored sleeve' },
+  { id: 'sleeveless', label: 'Sleeveless', detail: 'Bound armholes with wide shoulders' },
+  { id: 'tank', label: 'Tank', detail: 'Narrow shoulders with a deep arm opening' },
   { id: 'raglan', label: 'Contrast Panel', detail: 'Two-tone athletic shoulder panel look' },
 ];
 
@@ -233,25 +236,21 @@ export interface TShirtConfig {
   buttonStyle: ButtonStyleId;
   fabricId: string;
   labelType: string;
-  logoText: string;
-  logoImageUrl: string | null;
   logoMethod: LogoMethodId;
   fitStyle: FitStyleId;
 }
 
 export const DEFAULT_CONFIG: TShirtConfig = {
   bodyColor: '#F5F6F8',
-  sleevesColor: '#0B1F3A',
-  collarColor: '#0B1F3A',
-  cuffsColor: '#F26522',
-  innerColor: '#F26522',
-  collarStyle: 'polo',
-  sleeveStyle: 'half-tipping',
+  sleevesColor: '#F5F6F8',
+  collarColor: '#F5F6F8',
+  cuffsColor: '#F5F6F8',
+  innerColor: '#F5F6F8',
+  collarStyle: 'crew',
+  sleeveStyle: 'half',
   buttonStyle: '2-button',
-  fabricId: 'pique-220',
+  fabricId: 'biowash-180',
   labelType: 'Woven Satin Neck Label',
-  logoText: 'WX',
-  logoImageUrl: null,
   logoMethod: 'embroidery',
   fitStyle: 'regular',
 };

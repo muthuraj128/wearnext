@@ -1,3 +1,9 @@
+import {labelNotes} from './labelDetails';
+import { fabricSwatch } from './fabric';
+import {useStudio,original} from './studio';
+import {StudioTools,LayerPanel} from './StudioTools';
+import {PaletteIdeas} from './PaletteIdeas';
+import { ArtworkEditor, hasArt, type PrintSide } from './ArtworkEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -19,7 +25,7 @@ import {
   BUTTON_OPTIONS,
   COLLAR_OPTIONS,
   COLOR_ZONES,
-  DEFAULT_CONFIG,
+
   FABRIC_OPTIONS,
   FABRIC_SHADES,
   FIT_OPTIONS,
@@ -54,10 +60,20 @@ const OPTION_TABS: Array<{ id: OptionPanelId; label: string; icon: typeof Shirt 
   { id: 'sleeves', label: 'Sleeves', icon: Layers },
   { id: 'buttons', label: 'Buttons', icon: CircleDot },
   { id: 'fabric', label: 'Fabric', icon: Grid2x2 },
-  { id: 'logo', label: 'Logo', icon: ImagePlus },
+  { id: 'logo', label: 'Logo & Art', icon: ImagePlus },
   { id: 'fit', label: 'Fit', icon: Scissors },
   { id: 'labels', label: 'Labels', icon: Tag },
 ];
+
+const STYLES = [
+  ['Crew', 'crew', 'half'],
+  ['V-neck', 'vneck', 'half'],
+  ['Polo', 'polo', 'half-tipping'],
+  ['Sleeveless', 'vneck', 'sleeveless'],
+  ['Tank', 'crew', 'tank'],
+  ['Hoodie', 'hood', 'full-rib'],
+  ['Long sleeve', 'crew', 'full'],
+] as const;
 
 const PRESETS: Array<{
   name: string;
@@ -145,13 +161,27 @@ const LIGHT_HEXES = new Set([
 ]);
 
 export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProps) {
-  const [config, setConfig] = useState<TShirtConfig>(DEFAULT_CONFIG);
+  const studio=useStudio();
+  const {setConfig,setPrints,history:{current:{config,prints}}}=studio;
   const [activePanel, setActivePanel] = useState<OptionPanelId>('colors');
   const [activeZone, setActiveZone] = useState<ColorZone>('body');
   const [selectedFamily, setSelectedFamily] = useState<'All' | FabricShade['family']>('All');
   const [shadeQuery, setShadeQuery] = useState('');
   const [hoveredShade, setHoveredShade] = useState<FabricShade | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [zone, setSide] = useState<PrintSide>('front');
+  const [selected,select]=useState(0);
+  const open=['tank','sleeveless'].includes(config.sleeveStyle);
+  const side=open && zone!=='front' && zone!=='back'?'front':zone;
+  const index=Math.min(selected,prints[side].length-1);
+  const [placing,setPlacing]=useState(false);
+  useEffect(()=>setPlacing(false),[activePanel,side,index]);
+  const change=(z:PrintSide)=>{setSide(z);select(0);};
+  function updateLayer(n:number,patch:Partial<typeof prints.front[number]>) {
+    const keys=Object.keys(patch).join(',');
+    const group=/^(anchor|x,y|size|x|y|angle|opacity|text|color)$/.test(keys)?side+n+keys:undefined;
+    setPrints(p=>({...p,[side]:p[side].map((d,i)=>i===n?{...d,...patch}:d)}),group);
+  }
+  const resetId = useRef(0);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -200,18 +230,6 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
   const activeShadeObj =
     FABRIC_SHADES.find((s) => s.hex.toLowerCase() === activeZoneHex.toLowerCase()) ?? null;
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setConfig((prev) => ({ ...prev, logoImageUrl: reader.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   const selectedCollar = COLLAR_OPTIONS.find((o) => o.id === config.collarStyle);
   const selectedSleeve = SLEEVE_OPTIONS.find((o) => o.id === config.sleeveStyle);
   const selectedFabric = FABRIC_OPTIONS.find((o) => o.id === config.fabricId);
@@ -219,7 +237,7 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
   return (
     <div className="flex w-full flex-col bg-[#F5F8FC] text-[#0B1F3A] lg:h-full lg:flex-row lg:overflow-hidden">
       {/* LEFT / CENTER: Full-Screen 3D T-Shirt Studio */}
-      <div className="relative flex min-h-[54vh] flex-1 flex-col overflow-hidden bg-[radial-gradient(circle_at_50%_42%,#FFFFFF_0%,#EBF1F8_100%)] lg:h-full lg:min-h-0">
+      <div className="relative flex min-h-[54vh] flex-1 flex-col overflow-hidden bg-[radial-gradient(circle_at_50%_42%,#202023_0%,#09090a_85%)] lg:h-full lg:min-h-0">
         {/* Top Floating Bar inside 3D Stage */}
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6 sm:pt-4">
           <div className="flex items-center gap-3">
@@ -232,7 +250,7 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
               Home
             </button>
             <div className="leading-none">
-              <h1 className="font-serif text-2xl tracking-tight text-[#0B1F3A] sm:text-3xl">
+              <h1 className="font-serif text-2xl tracking-tight text-white sm:text-3xl">
                 3D <span className="italic text-[#F26522]">Customizer</span>
               </h1>
             </div>
@@ -267,6 +285,17 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
           </div>
         </div>
 
+        <div className="mx-auto flex max-w-full flex-wrap justify-center gap-1 px-3 pt-3" aria-label="Garment styles" role="group">
+          {STYLES.map(([name, collarStyle, sleeveStyle]) => (
+            <button key={name} type="button"
+              aria-pressed={config.collarStyle === collarStyle && config.sleeveStyle === sleeveStyle}
+              onClick={() => setConfig(p => ({ ...p, collarStyle, sleeveStyle }))}
+              className="cursor-pointer rounded-full border border-white/15 px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-black">
+              {name}
+            </button>
+          ))}
+        </div>
+
         {/* Floating Quick Paint Zone Pills (left edge on xl desktop, top-center compact elsewhere) */}
         <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5 px-4 pt-2 xl:absolute xl:top-1/2 xl:left-5 xl:-translate-y-1/2 xl:flex-col xl:items-start xl:pt-0">
           {COLOR_ZONES.map((z) => {
@@ -281,8 +310,8 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                 }}
                 className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md transition-all ${
                   isSelected
-                    ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white shadow-md xl:translate-x-1'
-                    : 'border-[#0B1F3A]/12 bg-white/80 text-[#0B1F3A] hover:border-[#F26522]/45 hover:bg-white'
+                    ? 'border-[#F26522] bg-white/10 text-white shadow-md xl:translate-x-1'
+                    : 'border-white/15 bg-white/5 text-white/80 hover:border-white/60 hover:bg-white/10'
                 }`}
               >
                 <span
@@ -296,8 +325,9 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
         </div>
 
         {/* Massive Interactive 3D T-Shirt Canvas */}
-        <div className="relative flex-1 min-h-0">
-          <TShirt3DViewer config={config} />
+        <div className="relative flex-1 min-h-[405px] lg:min-h-0">
+          <TShirt3DViewer placing={placing && activePanel==='logo' && hasArt(prints[side][index])}
+            place={anchor=>updateLayer(index,{anchor})} stopPlacing={()=>setPlacing(false)} inspect={activePanel==='labels'?'labels':activePanel==='fabric'?'fabric':null} select={select} move={(i,x,y)=>updateLayer(i,{x,y})} config={config} prints={prints} editing={activePanel === 'logo' ? side : null} />
         </div>
       </div>
 
@@ -328,11 +358,13 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
           })}
         </div>
 
+        <StudioTools studio={studio}/>
         {/* Scrollable Active Control Panel Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {/* 1. SHADES (108 swatches right next to 3D shirt!) */}
           {activePanel === 'colors' && (
             <div className="space-y-3.5">
+              <PaletteIdeas config={config} prints={prints} apply={patch=>setConfig(c=>({...c,...patch}))}/>
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-serif text-2xl leading-none text-[#0B1F3A]">
@@ -585,7 +617,8 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                           : 'border-[#0B1F3A]/10 bg-[#F8FAFC] text-[#0B1F3A] hover:border-[#F26522]/45 hover:bg-white'
                       }`}
                     >
-                      <div>
+                      <img alt="" className="mr-3 h-14 w-14 rounded-lg border border-black/10 object-none" src={fabricSwatch(opt.id)} />
+                      <div className="flex-1">
                         <p className="text-sm font-bold">{opt.label}</p>
                         <p
                           className={`mt-0.5 text-xs ${active ? 'text-white/75' : 'text-[#4B5C70]'}`}
@@ -612,56 +645,18 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
           {/* 6. LOGO */}
           {activePanel === 'logo' && (
             <div className="space-y-4">
-              <h2 className="font-serif text-2xl text-[#0B1F3A]">
-                Logo <span className="italic text-[#F26522]">Branding</span>
-              </h2>
-              <div className="space-y-2.5">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#4B5C70]">
-                  Chest Monogram Text
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  placeholder="e.g. WX"
-                  value={config.logoText}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      logoText: e.target.value,
-                      logoImageUrl: null,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-[#0B1F3A]/15 bg-[#F8FAFC] px-4 py-2.5 text-sm font-bold uppercase text-[#0B1F3A] focus:border-[#F26522] focus:bg-white focus:outline-none"
-                />
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                  onChange={handleLogoUpload}
-                  className="hidden"
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F26522] px-4 py-2.5 text-xs font-semibold text-white transition-transform hover:scale-[1.02]"
-                  >
-                    <ImagePlus className="h-4 w-4" />
-                    Upload Logo Image
-                  </button>
-                  {config.logoImageUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setConfig((prev) => ({ ...prev, logoImageUrl: null }))}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#0B1F3A]/15 px-3 py-2.5 text-xs font-semibold text-[#0B1F3A]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      Clear
-                    </button>
-                  )}
-                </div>
-              </div>
-
+              <LayerPanel studio={studio} side={side} change={change} index={index} select={select} open={open}/>
+              {hasArt(prints[side][index]) && <button type="button" aria-pressed={placing}
+                className="w-full cursor-pointer rounded-xl border border-orange-400 py-2 text-sm font-semibold aria-pressed:bg-orange-100"
+                onClick={()=>setPlacing(p=>!p)}>{placing?'Tap or drag on the fabric · Cancel':'Place anywhere on the shirt'}</button>}
+              <ArtworkEditor
+                key={side + '-' + index + '-' + resetId.current}
+                side={side}
+                stack={prints[side]}
+                body={side==='front'||side==='back'?config.bodyColor:config.sleevesColor}
+                design={prints[side][index]}
+                update={patch=>updateLayer(index,patch)}
+              />
               <div className="space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#4B5C70]">
                   Finish Method
@@ -739,7 +734,7 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                 Labels &amp; <span className="italic text-[#F26522]">Branding</span>
               </h2>
               <div className="space-y-2">
-                {LABEL_OPTIONS.map((label) => {
+                {LABEL_OPTIONS.map((label,i) => {
                   const active = config.labelType === label;
                   return (
                     <button
@@ -752,7 +747,7 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
                           : 'border-[#0B1F3A]/10 bg-[#F8FAFC] text-[#0B1F3A] hover:border-[#F26522]/45 hover:bg-white'
                       }`}
                     >
-                      <span>{label}</span>
+                      <span>{label}<small className="mt-1 block text-xs font-normal opacity-80">{labelNotes[i]}</small></span>
                       {active && <Check className="h-4 w-4 shrink-0 text-[#F26522]" />}
                     </button>
                   );
@@ -770,7 +765,11 @@ export function CustomizationPage({ onGoHome, onGoQuote }: CustomizationPageProp
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setConfig(DEFAULT_CONFIG)}
+              onClick={() => {
+                resetId.current++;
+                studio.commit(()=>original);
+                change('front');
+              }}
               title="Reset design"
               className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#0B1F3A]/15 bg-white text-[#0B1F3A] transition-colors hover:border-[#0B1F3A]/40"
             >
